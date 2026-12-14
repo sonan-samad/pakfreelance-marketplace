@@ -1,0 +1,8 @@
+{
+  "name": "PakFreelance - Pakistani Freelancer Marketplace",
+  "description": "Premier Pakistani freelancer-to-client marketplace with milestone escrow, JazzCash & Easypaisa sandbox payments, English & Urdu support, and dispute arbitration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
