@@ -1,17 +1,12 @@
-import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import path from 'path';
 import cors from 'cors';
-import helmet from 'helmet';
-import { rateLimit } from 'express-rate-limit';
-import { eq } from 'drizzle-orm';
 import { fileURLToPath } from 'url';
 import { Server as SocketIOServer } from 'socket.io';
 import { createServer as createViteServer } from 'vite';
+import { eq } from 'drizzle-orm';
 import apiRouter from './src/server/routes.ts';
-import bookmarksRouter from './src/server/bookmarks.ts';
-
 import { seedDatabase } from './src/db/seed.ts';
 import { verifyToken } from './src/server/auth.ts';
 import { db } from './src/db/index.ts';
@@ -24,75 +19,45 @@ async function startServer() {
   const app = express();
   const server = http.createServer(app);
 
-  // Same-origin by default (this server also serves the frontend).
-  // Set CORS_ORIGIN only if the frontend is hosted elsewhere.
-  const allowedOrigin = process.env.CORS_ORIGIN || false;
-
-  // Socket.IO: every connection must present a valid JWT. Messages are saved
-  // through the REST API and broadcast by the server, so clients cannot forge
-  // messages for other users.
+  // Initialize Socket.IO with JWT authentication
   const io = new SocketIOServer(server, {
-    cors: allowedOrigin ? { origin: allowedOrigin, methods: ['GET', 'POST'] } : undefined,
+    cors: {
+      origin: '*',
+      methods: ['GET', 'POST'],
+    },
   });
 
+  app.set('io', io);
+
   io.use((socket, next) => {
-    const user = verifyToken(socket.handshake.auth?.token);
+    const token = socket.handshake.auth?.token;
+    const user = verifyToken(token);
     if (!user) return next(new Error('Authentication required'));
-    socket.data.user = user;
+    (socket as any).user = user;
     next();
   });
 
   io.on('connection', (socket) => {
     socket.on('join_conversation', async (convoId) => {
-      try {
-        const id = Number(convoId);
-        if (!Number.isInteger(id)) return;
-        const user = socket.data.user;
-        const [convo] = await db.select().from(conversations).where(eq(conversations.id, id));
-        if (!convo) return;
-        const isParticipant = convo.clientId === user.id || convo.freelancerId === user.id;
-        if (!isParticipant && user.role !== 'admin') return;
-        socket.join(`conversation_${id}`);
-      } catch (err) {
-        console.error('join_conversation failed:', err);
+      const uid = (socket as any).user?.id;
+      const [convo] = await db
+        .select()
+        .from(conversations)
+        .where(eq(conversations.id, Number(convoId)));
+      if (convo && (convo.clientId === uid || convo.freelancerId === uid)) {
+        socket.join(`conversation_${convoId}`);
       }
     });
-  });
 
-  // Make io available to REST handlers (they broadcast newly saved messages)
-  app.set('io', io);
+    socket.on('disconnect', () => {});
+  });
 
   // Middleware
-  // CSP is disabled because Vite's dev server injects inline scripts; enable and tune it before real deployment.
-  app.use(helmet({ contentSecurityPolicy: false }));
-  app.use(cors({ origin: allowedOrigin }));
-  app.use(express.json({ limit: '200kb' }));
-
-  // Rate limiting: strict on login/register (brute force), generous on the rest
-  const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 30,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { error: 'Too many attempts. Please try again in 15 minutes.' },
-  });
-  app.use('/api/auth/login', authLimiter);
-  app.use('/api/auth/register', authLimiter);
-  app.use(
-    '/api',
-    rateLimit({
-      windowMs: 60 * 1000,
-      limit: 300,
-      standardHeaders: true,
-      legacyHeaders: false,
-      message: { error: 'Too many requests. Please slow down.' },
-    })
-  );
+  app.use(cors());
+  app.use(express.json());
 
   // Mount API
   app.use('/api', apiRouter);
-  app.use('/api/bookmarks', bookmarksRouter);
-
 
   // Seed DB with Pakistani marketplace data on startup
   seedDatabase().catch((err) => {
@@ -102,14 +67,12 @@ async function startServer() {
   const isProduction = process.env.NODE_ENV === 'production';
 
   if (!isProduction) {
-    // In dev: attach Vite middleware to Express on port 3000
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    // Production static serving
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
@@ -118,7 +81,7 @@ async function startServer() {
   }
 
   const PORT = 3000;
-  server.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, () => {
     console.log(`PakFreelance server is active on http://localhost:${PORT}`);
   });
 }
