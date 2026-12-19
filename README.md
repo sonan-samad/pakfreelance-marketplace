@@ -1,20 +1,27 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# 🇵🇰 PakFreelance — Pakistani Freelancer Marketplace
 
-# Run and deploy your AI Studio app
+**PakFreelance** ek modern full-stack freelancing platform hai jo khaas taur par Pakistani freelancers aur clients ke liye banaya gaya hai. Is mein real-time messaging, job posting, proposals, aur local payment gateways (JazzCash / EasyPaisa sandbox) shamil hain.
 
-This contains everything you need to run your app locally.
+---
 
-View your app in AI Studio: https://ai.studio/apps/08807b68-313a-4007-8b03-49df8c5a4865
+## 🛠️ Tech Stack
+* **Frontend:** React, Vite, Tailwind CSS, Recharts
+* **Backend:** Node.js, Express, Socket.IO (Real-time chat)
+* **Database:** PostgreSQL + Drizzle ORM
 
-## Run Locally
+---
 
-**Prerequisites:**  Node.js
+## 🚀 Apne Computer Par Run Karne Ka Tarika (Setup Guide)
 
+Is project ko apne system par chalane ke liye neeche diye gaye steps follow karein:
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+### 1. Zaroori Softwares (Prerequisites)
+* **Node.js** (v18 ya us se naya)
+* **PostgreSQL** (Local database server)
+* **Git**
+
+### 2. Repository Clone Karein
+Terminal kholein aur project download karein:
+```bash
+git clone https://github.com
+cd pakfreelance-marketplace
